@@ -1,29 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
-
-const initialCats = [
-  {
-    Id: "1",
-    name: "Cuties",
-    img_url:
-      "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ9141qU1gfyq6A5EiMnsAMO5gQVjtWqS3yaUby1g7rmxnprmA7zvgw2HI&s=10",
-  },
-  {
-    Id: "2",
-    name: "Milo",
-    img_url:
-      "https://images.unsplash.com/photo-1518791841217-8f162f1e1131",
-  },
-  {
-    Id: "3",
-    name: "Luna",
-    img_url:
-      "https://images.unsplash.com/photo-1574158622682-e40e69881006",
-  },
-];
+import { scanCats, addCat } from "./services/catService";
 
 function App() {
-  const [cats, setCats] = useState(initialCats);
+  // ==========================================
+  // STATE
+  // ==========================================
+
+  const [cats, setCats] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingCat, setEditingCat] = useState(null);
@@ -33,55 +20,94 @@ function App() {
     Id: "",
     name: "",
     img_url: "",
-    imageFile:null,
+    imageFile: null,
   });
 
-  // -----------------------------
+  // ==========================================
+  // LOAD ALL CATS FROM DYNAMODB
+  // ==========================================
+
+  useEffect(() => {
+    const loadCats = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const data = await scanCats();
+
+        setCats(data);
+      } catch (error) {
+        console.error("Error loading cats:", error);
+        setError("Failed to load cats.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadCats();
+  }, []);
+
+  // ==========================================
   // FORM INPUT
-  // -----------------------------
+  // ==========================================
 
   const handleChange = (e) => {
     const { name, value } = e.target;
 
-    setFormData({
-      ...formData,
+    setFormData((previousData) => ({
+      ...previousData,
       [name]: value,
-    });
+    }));
   };
 
-  // -----------------------------
+  // ==========================================
   // ADD CAT
-  // -----------------------------
+  // ==========================================
 
-  const handleAddCat = (e) => {
-  e.preventDefault();
+  const handleAddCat = async (e) => {
+    e.preventDefault();
 
-  if (!formData.Id || !formData.name || !formData.imageFile) {
-    alert("Please fill in all fields.");
-    return;
-  }
+    if (!formData.Id || !formData.name || !formData.imageFile) {
+      alert("Please fill in all fields.");
+      return;
+    }
 
-  const newCat = {
-    Id: formData.Id,
-    name: formData.name,
-    img_url: formData.img_url,
+    try {
+      setError("");
+
+      const newCat = {
+        Id: formData.Id,
+        name: formData.name,
+        imageFile: formData.imageFile,
+      };
+
+      await addCat(newCat);
+
+      // Reload cats from DynamoDB
+      const updatedCats = await scanCats();
+
+      setCats(updatedCats);
+
+      // Reset form
+      setFormData({
+        Id: "",
+        name: "",
+        img_url: "",
+        imageFile: null,
+      });
+
+      setShowAddForm(false);
+
+      alert("Cat added successfully!");
+    } catch (error) {
+      console.error("Error adding cat:", error);
+      setError("Failed to add cat.");
+    }
   };
 
-  setCats([...cats, newCat]);
-
-  setFormData({
-    Id: "",
-    name: "",
-    img_url: "",
-    imageFile: null,
-  });
-
-  setShowAddForm(false);
-};
-
-  // -----------------------------
+  // ==========================================
   // DELETE CAT
-  // -----------------------------
+  // ==========================================
 
   const handleDelete = (id) => {
     const confirmDelete = window.confirm(
@@ -92,66 +118,70 @@ function App() {
       return;
     }
 
+    // TEMPORARY
+    // We will replace this with deleteCuties later.
     setCats(cats.filter((cat) => cat.Id !== id));
   };
 
-  // -----------------------------
+  // ==========================================
   // START EDITING
-  // -----------------------------
+  // ==========================================
 
   const handleEdit = (cat) => {
-  setEditingCat(cat);
+    setEditingCat(cat);
 
-  setFormData({
-    Id: cat.Id,
-    name: cat.name,
-    img_url: cat.img_url,
-    imageFile: null,
-  });
+    setFormData({
+      Id: cat.Id,
+      name: cat.name,
+      img_url: cat.img_url,
+      imageFile: null,
+    });
 
-  setShowAddForm(false);
-  setSelectedCat(null);
-};
+    setShowAddForm(false);
+    setSelectedCat(null);
+  };
 
-  // -----------------------------
+  // ==========================================
   // UPDATE CAT
-  // -----------------------------
+  // ==========================================
 
   const handleUpdate = (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  if (!formData.name) {
-    alert("Please enter the cat's name.");
-    return;
-  }
+    if (!formData.name) {
+      alert("Please enter the cat's name.");
+      return;
+    }
 
-  setCats(
-    cats.map((cat) =>
-      cat.Id === editingCat.Id
-        ? {
-            Id: editingCat.Id,
-            name: formData.name,
-            img_url: formData.imageFile
-              ? formData.img_url
-              : cat.img_url,
-          }
-        : cat
-    )
-  );
+    // TEMPORARY
+    // We will replace this with updateCuties later.
+    setCats(
+      cats.map((cat) =>
+        cat.Id === editingCat.Id
+          ? {
+              Id: editingCat.Id,
+              name: formData.name,
+              img_url: formData.imageFile
+                ? formData.img_url
+                : cat.img_url,
+            }
+          : cat
+      )
+    );
 
-  setEditingCat(null);
+    setEditingCat(null);
 
-  setFormData({
-    Id: "",
-    name: "",
-    img_url: "",
-    imageFile: null,
-  });
-};
+    setFormData({
+      Id: "",
+      name: "",
+      img_url: "",
+      imageFile: null,
+    });
+  };
 
-  // -----------------------------
+  // ==========================================
   // CANCEL
-  // -----------------------------
+  // ==========================================
 
   const handleCancel = () => {
     setShowAddForm(false);
@@ -165,10 +195,32 @@ function App() {
     });
   };
 
+  // ==========================================
+  // SELECT IMAGE
+  // ==========================================
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+
+    if (!file) {
+      return;
+    }
+
+    setFormData((previousData) => ({
+      ...previousData,
+      imageFile: file,
+      img_url: URL.createObjectURL(file),
+    }));
+  };
+
+  // ==========================================
+  // FRONTEND
+  // ==========================================
+
   return (
     <div className="app">
-
       {/* HEADER */}
+
       <header className="header">
         <div>
           <h1>Cat Database</h1>
@@ -191,9 +243,7 @@ function App() {
 
       {(showAddForm || editingCat) && (
         <div className="form-section">
-
           <div className="form-card">
-
             <div className="form-header">
               <h2>{editingCat ? "Edit Cat" : "Add New Cat"}</h2>
 
@@ -206,9 +256,12 @@ function App() {
             </div>
 
             <form
-              onSubmit={editingCat ? handleUpdate : handleAddCat}
+              onSubmit={
+                editingCat
+                  ? handleUpdate
+                  : handleAddCat
+              }
             >
-
               {/* ID */}
 
               <div className="form-group">
@@ -238,40 +291,29 @@ function App() {
                 />
               </div>
 
-              {/* IMAGE URL */}
+              {/* IMAGE */}
 
               <div className="form-group">
-  <label>Cat Image</label>
+                <label>Cat Image</label>
 
-  <input
-    type="file"
-    accept="image/*"
-    onChange={(e) => {
-      const file = e.target.files[0];
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                />
 
-      if (file) {
-        setFormData((previousData) => ({
-          ...previousData,
-          imageFile: file,
-          img_url: URL.createObjectURL(file),
-        }));
-      }
-    }}
-  />
-
-  {formData.img_url && (
-    <img
-      src={formData.img_url}
-      alt="Cat preview"
-      className="image-preview"
-    />
-  )}
-</div>
+                {formData.img_url && (
+                  <img
+                    src={formData.img_url}
+                    alt="Cat preview"
+                    className="image-preview"
+                  />
+                )}
+              </div>
 
               {/* BUTTONS */}
 
               <div className="form-buttons">
-
                 <button
                   type="button"
                   className="cancel-button"
@@ -284,14 +326,13 @@ function App() {
                   type="submit"
                   className="save-button"
                 >
-                  {editingCat ? "Update Cat" : "Add Cat"}
+                  {editingCat
+                    ? "Update Cat"
+                    : "Add Cat"}
                 </button>
-
               </div>
-
             </form>
           </div>
-
         </div>
       )}
 
@@ -299,9 +340,7 @@ function App() {
 
       {selectedCat && (
         <div className="details-section">
-
           <div className="details-card">
-
             <button
               className="close-button"
               onClick={() => setSelectedCat(null)}
@@ -318,123 +357,146 @@ function App() {
             <h2>{selectedCat.name}</h2>
 
             <p>
-              <strong>ID:</strong> {selectedCat.Id}
+              <strong>ID:</strong>{" "}
+              {selectedCat.Id}
             </p>
 
             <p>
-              <strong>Name:</strong> {selectedCat.name}
+              <strong>Name:</strong>{" "}
+              {selectedCat.name}
             </p>
 
             <p>
-              <strong>Image URL:</strong> {selectedCat.img_url}
+              <strong>Image URL:</strong>{" "}
+              {selectedCat.img_url}
             </p>
-
           </div>
-
         </div>
       )}
 
       {/* CAT LIST */}
 
       <main className="cat-container">
+        {/* LOADING */}
 
-        <div className="section-title">
-          <h2>All Cats</h2>
-
-          <span>
-            {cats.length} {cats.length === 1 ? "cat" : "cats"}
-          </span>
-        </div>
-
-        {cats.length === 0 ? (
-
+        {loading && (
           <div className="empty-state">
-
-            <h2>No cats found</h2>
-
-            <p>
-              Add your first cat to get started.
-            </p>
-
-            <button
-              className="add-button"
-              onClick={() => setShowAddForm(true)}
-            >
-              + Add Cat
-            </button>
-
+            <h2>Loading cats...</h2>
           </div>
-
-        ) : (
-
-          <div className="cat-grid">
-
-            {cats.map((cat) => (
-
-              <div
-                className="cat-card"
-                key={cat.Id}
-              >
-
-                <img
-                  src={cat.img_url}
-                  alt={cat.name}
-                  className="cat-image"
-                />
-
-                <div className="cat-info">
-
-                  <h3>{cat.name}</h3>
-
-                  <p className="cat-id">
-                    ID: {cat.Id}
-                  </p>
-
-                  <div className="cat-actions">
-
-                    <button
-                      className="view-button"
-                      onClick={() => {
-                        setSelectedCat(cat);
-                        setShowAddForm(false);
-                        setEditingCat(null);
-                      }}
-                    >
-                      View
-                    </button>
-
-                    <button
-                      className="edit-button"
-                      onClick={() => {
-                        handleEdit(cat);
-                        setSelectedCat(null);
-                        setShowAddForm(false);
-                      }}
-                    >
-                      Edit
-                    </button>
-
-                    <button
-                      className="delete-button"
-                      onClick={() => handleDelete(cat.Id)}
-                    >
-                      Delete
-                    </button>
-
-                  </div>
-
-                </div>
-
-              </div>
-
-            ))}
-
-          </div>
-
         )}
 
-      </main>
+        {/* ERROR */}
 
+        {error && !loading && (
+          <div className="empty-state">
+            <h2>{error}</h2>
+
+            <p>
+              Check your API connection.
+            </p>
+          </div>
+        )}
+
+        {/* CATS */}
+
+        {!loading && !error && (
+          <>
+            <div className="section-title">
+              <h2>All Cats</h2>
+
+              <span>
+                {cats.length}{" "}
+                {cats.length === 1
+                  ? "cat"
+                  : "cats"}
+              </span>
+            </div>
+
+            {/* NO CATS */}
+
+            {cats.length === 0 ? (
+              <div className="empty-state">
+                <h2>No cats found</h2>
+
+                <p>
+                  Add your first cat to get started.
+                </p>
+
+                <button
+                  className="add-button"
+                  onClick={() =>
+                    setShowAddForm(true)
+                  }
+                >
+                  + Add Cat
+                </button>
+              </div>
+            ) : (
+              /* CAT GRID */
+
+              <div className="cat-grid">
+                {cats.map((cat) => (
+                  <div
+                    className="cat-card"
+                    key={cat.Id}
+                  >
+                    <img
+                      src={cat.img_url}
+                      alt={cat.name}
+                      className="cat-image"
+                    />
+
+                    <div className="cat-info">
+                      <h3>{cat.name}</h3>
+
+                      <p className="cat-id">
+                        ID: {cat.Id}
+                      </p>
+
+                      <div className="cat-actions">
+                        {/* VIEW */}
+
+                        <button
+                          className="view-button"
+                          onClick={() => {
+                            setSelectedCat(cat);
+                            setShowAddForm(false);
+                            setEditingCat(null);
+                          }}
+                        >
+                          View
+                        </button>
+
+                        {/* EDIT */}
+
+                        <button
+                          className="edit-button"
+                          onClick={() =>
+                            handleEdit(cat)
+                          }
+                        >
+                          Edit
+                        </button>
+
+                        {/* DELETE */}
+
+                        <button
+                          className="delete-button"
+                          onClick={() =>
+                            handleDelete(cat.Id)
+                          }
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 }
